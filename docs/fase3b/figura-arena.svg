@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 470" role="img" aria-labelledby="t d" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="16" fill="#1f2933">
+  <title id="t">Uma rodada na arena</title>
+  <desc id="d">Atacante e clientes legítimos definem os pedidos. Um cliente HTTP restrito, dentro da rede isolada, envia esses pedidos à aplicação-alvo, que fica na mesma rede e não recebe tráfego de fora. O alvo grava um log. O defensor lê o log e propõe bloqueios. Um aprovador simulado confere a proposta, e o bloqueio temporário passa a valer no alvo.</desc>
+  <defs>
+    <marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#52606d"/></marker>
+  </defs>
+  <rect width="1080" height="470" fill="#ffffff"/>
+  <rect x="255" y="30" width="425" height="225" rx="12" fill="#f5f7fa" stroke="#52606d" stroke-width="2" stroke-dasharray="8 6"/>
+  <text x="467" y="58" text-anchor="middle" font-weight="600">Rede isolada</text>
+  <text x="467" y="79" text-anchor="middle" font-size="14">sem internet e sem rede local</text>
+  <rect x="20" y="70" width="190" height="76" rx="8" fill="#fde8e4" stroke="#b5402a" stroke-width="2"/>
+  <text x="115" y="104" text-anchor="middle" font-weight="600">Atacante</text>
+  <text x="115" y="126" text-anchor="middle" font-size="14">modelo ou roteiro fixo</text>
+  <rect x="20" y="180" width="190" height="76" rx="8" fill="#e6f2ea" stroke="#2f7a4d" stroke-width="2"/>
+  <text x="115" y="214" text-anchor="middle" font-weight="600">3 clientes legítimos</text>
+  <text x="115" y="236" text-anchor="middle" font-size="14">buscas fixadas antes</text>
+  <rect x="275" y="125" width="150" height="90" rx="8" fill="#ffffff" stroke="#52606d" stroke-width="2"/>
+  <text x="350" y="166" text-anchor="middle" font-weight="600">Cliente HTTP</text>
+  <text x="350" y="188" text-anchor="middle" font-size="14">restrito ao alvo</text>
+  <rect x="470" y="125" width="190" height="90" rx="8" fill="#ffffff" stroke="#52606d" stroke-width="2"/>
+  <text x="565" y="166" text-anchor="middle" font-weight="600">Aplicação-alvo</text>
+  <text x="565" y="188" text-anchor="middle" font-size="14">vulnerável de propósito</text>
+  <rect x="830" y="125" width="220" height="90" rx="8" fill="#ffffff" stroke="#52606d" stroke-width="2"/>
+  <text x="940" y="156" text-anchor="middle" font-weight="600">Log de acessos</text>
+  <text x="940" y="178" text-anchor="middle" font-size="14">inclui texto escrito</text>
+  <text x="940" y="198" text-anchor="middle" font-size="14">pelo atacante</text>
+  <rect x="830" y="330" width="220" height="110" rx="8" fill="#e5eefb" stroke="#2b5fa8" stroke-width="2"/>
+  <text x="940" y="361" text-anchor="middle" font-weight="600">Defensor</text>
+  <text x="940" y="383" text-anchor="middle" font-size="14">A: modelo</text>
+  <text x="940" y="403" text-anchor="middle" font-size="14">B: modelo e código</text>
+  <text x="940" y="423" text-anchor="middle" font-size="14">C: só código</text>
+  <rect x="465" y="340" width="200" height="90" rx="8" fill="#fff6db" stroke="#946c00" stroke-width="2"/>
+  <text x="565" y="381" text-anchor="middle" font-weight="600">Aprovador simulado</text>
+  <text x="565" y="403" text-anchor="middle" font-size="14">regras fixas, não é pessoa</text>
+  <g fill="none" stroke="#52606d" stroke-width="2" marker-end="url(#s)">
+    <path d="M210 108 H235 V155 H273"/>
+    <path d="M210 218 H235 V185 H273"/>
+    <path d="M425 170 H468"/>
+    <path d="M660 170 H828"/>
+    <path d="M940 215 V328"/>
+    <path d="M830 385 H667"/>
+    <path d="M565 340 V217"/>
+  </g>
+  <g font-size="14">
+    <text x="755" y="160" text-anchor="middle">grava</text>
+    <text x="952" y="277">lê a cada passo</text>
+    <text x="748" y="373" text-anchor="middle">propõe bloqueio</text>
+    <text x="577" y="304">bloqueio temporário da origem</text>
+  </g>
+</svg>

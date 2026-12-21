@@ -1,0 +1,36 @@
+/* Site: fontes do sistema, nada de terceiros. */
+:root { color-scheme: light; }
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #1f2933;
+  font: 17px/1.6 Georgia, "DejaVu Serif", "Times New Roman", serif;
+}
+.topo, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+.topo { padding-top: 1rem; font: 15px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+.topo a { color: #52606d; text-decoration: none; }
+h1, h2, h3 { font-family: system-ui, "Segoe UI", Arial, sans-serif; line-height: 1.25; text-align: left; }
+h1 { font-size: 1.8rem; margin-top: 1.5rem; }
+h2 { font-size: 1.3rem; margin-top: 2.2rem; }
+p, li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+a { color: #1d5fa6; }
+img { max-width: 100%; height: auto; }
+.legenda, .legenda em { text-align: left; font-size: 0.92rem; color: #3e4c59; }
+.tabela { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; font-size: 0.9rem; }
+th, td { border: 1px solid #cbd2d9; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; hyphens: manual; }
+th { background: #f5f7fa; }
+code { font-size: 0.9em; }
+.acoes { text-align: left; }
+.botao {
+  display: inline-block; padding: 0.5rem 1rem; border-radius: 6px;
+  background: #1d5fa6; color: #ffffff; text-decoration: none;
+  font: 15px/1.4 system-ui, "Segoe UI", Arial, sans-serif;
+}
+.lista { padding-left: 1.2rem; }
+.lista li { text-align: left; margin-bottom: 0.8rem; }
+.data { color: #52606d; font-size: 0.9rem; }
+footer {
+  margin-top: 3rem; padding-bottom: 2rem; border-top: 1px solid #e4e7eb;
+  font: 14px/1.5 system-ui, "Segoe UI", Arial, sans-serif; color: #52606d; text-align: left;
+}

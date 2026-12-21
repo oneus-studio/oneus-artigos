@@ -1,0 +1,22 @@
+/* PDF: A4, fundo branco, texto justificado com hifenização em português.
+   Fontes DejaVu, já instaladas no sistema (licença permissiva), incorporadas no PDF. */
+@page {
+  size: A4;
+  margin: 22mm 20mm 22mm 20mm;
+  background: #ffffff;
+  @bottom-center { content: counter(page); font: 9pt "DejaVu Sans", sans-serif; color: #52606d; }
+}
+html { background: #ffffff; }
+body { font: 10.5pt/1.45 "DejaVu Serif", serif; color: #000000; background: #ffffff; }
+p, li { text-align: justify; hyphens: auto; }
+h1, h2, h3 { font-family: "DejaVu Sans", sans-serif; text-align: left; hyphens: manual; page-break-after: avoid; }
+h1 { font-size: 17pt; line-height: 1.25; margin: 0 0 6mm 0; }
+h2 { font-size: 13pt; margin: 7mm 0 2mm 0; }
+a { color: #1d5fa6; text-decoration: none; }
+img { width: 100%; }
+.legenda, .legenda em { text-align: left; hyphens: manual; font-size: 9pt; }
+.tabela { margin: 3mm 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.5pt; page-break-inside: avoid; }
+th, td { border: 0.5pt solid #9aa5b1; padding: 1.2mm 1.5mm; text-align: left; vertical-align: top; hyphens: manual; }
+th { background: #ffffff; font-family: "DejaVu Sans", sans-serif; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; }

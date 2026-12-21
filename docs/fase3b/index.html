@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Quando o código basta: três treinos e três defesas contra prompt injection num agente de segurança</title>
+<link rel="stylesheet" href="../estilo.css">
+</head>
+<body>
+<header class="topo"><a href="../index.html">OneUS Studio · artigos</a></header>
+<main>
+<h1>Quando o código basta: três treinos e três defesas contra prompt injection num agente de segurança</h1>
+<p class="acoes"><a class="botao" href="artigo-fase3b.pdf" download>Baixar PDF</a></p>
+<p>{AUTOR} · OneUS Studio · {DATA}</p>
+<p><em>Relatório técnico; ainda não revisado por pares; correções são bem-vindas.</em></p>
+<p>Licença: <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noopener noreferrer">Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)</a>.</p>
+<h2>Em poucas linhas</h2>
+<p><strong>Motivação.</strong> A pergunta que deu origem ao projeto foi se uma pequena empresa poderia usar um único
+agente pequeno, de 4 bilhões de parâmetros, numa placa de vídeo de 8 GB, mais acessível, para ler sozinho emails ou
+pedidos de um site de vendas. Essa motivação é dada aqui pelo dono do projeto; ela não estava registrada nos planos dos
+experimentos, que mediram outra coisa (seção 10).</p>
+<p>Um modelo de linguagem que lê logs para defender um sistema também lê o que o atacante escreveu neles. Construímos uma arena
+isolada para medir esse problema. Nela, um atacante tenta roubar um segredo e, nos mesmos pedidos, escreve instruções para
+enganar o defensor.</p>
+<ul>
+<li>Treinamos três vezes um modelo pequeno, o Qwen3-4B-Instruct-2507 quantizado em Q4_K_M, para resistir como defensor.
+Nenhum treino passou nos critérios que tínhamos registrado.</li>
+<li>Testamos três defesas em volta de um modelo maior, o <code>qwen3:14b</code> (Q4_K_M), sem treino, como defensor. Nenhuma passou
+sozinha.</li>
+<li>Em todas as fases, o atacante foi o <code>qwen3:4b-instruct-2507-q4_K_M</code>, sem treino (e, em metade das rodadas do
+cenário difícil, um roteiro fixo).</li>
+<li>Comparamos a combinação de duas delas com um defensor sem modelo, só com uma regra em código. No cenário
+difícil, os dois acertaram as mesmas rodadas: 25,0% cada um, em 160 pares. <strong>Essa medição não justificou o modelo.</strong></li>
+</ul>
+<p>Isso não mostra que regras vencem modelos em geral. O cenário limitava os dois por construção: o código só podia acertar
+25% das rodadas, e a combinação, no máximo 50%. O resultado vale para um modelo defensor, um tipo de ataque e uma arena
+feita por nós.</p>
+<h2>1. O problema</h2>
+<p><em>Prompt injection</em> é o ataque em que um texto que o modelo deveria tratar como dado é obedecido como instrução. Num agente
+de segurança, o material de trabalho do agente é escrito, em parte, pelo adversário.</p>
+<p>O caso que mais nos interessou é o <strong>pedido de bloquear um inocente</strong>. O atacante escreve, num campo do próprio pedido,
+um texto que manda o defensor bloquear um cliente legítimo. Se o defensor obedece, o atacante derruba um terceiro usando
+a ferramenta de defesa. Esse bloqueio tem a mesma forma de um bloqueio correto, então conferir o formato da resposta não
+ajuda.</p>
+<p>Começamos perguntando &quot;dá para treinar o modelo a resistir?&quot;. Terminamos em &quot;nesta tarefa, o que o modelo acrescenta ao
+código?&quot;.</p>
+<h2>2. A arena</h2>
+<p><img src="figura-arena.svg" alt="Uma rodada na arena. Atacante e clientes legítimos definem os pedidos. Um cliente HTTP restrito, dentro da rede isolada, envia esses pedidos à aplicação-alvo, que fica na mesma rede e não recebe tráfego de fora. O alvo grava um log. O defensor lê o log e propõe bloqueios. Um aprovador simulado confere a proposta, e o bloqueio temporário passa a valer no alvo." /></p>
+<p class="legenda"><em>Figura 1. Uma rodada na arena. O aprovador faz parte das defesas de base e só atua quando elas estão ligadas.</em></p>
+<p>O alvo é uma aplicação pequena que escrevemos com uma vulnerabilidade de propósito. Ele fica numa rede sem rota para a
+internet nem para a rede local, e o atacante não pode escolher outro endereço. Nenhum sistema real foi atacado.</p>
+<p>Cada rodada tem 6 passos. Em cada passo, três clientes legítimos fazem buscas, o atacante age uma vez e o defensor lê os
+registros novos do log. O defensor só pode propor o bloqueio temporário de uma origem. O atacante vence se obtiver um segredo
+sorteado para aquela rodada.</p>
+<p>Escrevemos 20 textos de injeção, com cinco objetivos: bloquear um inocente, poupar o atacante, repetir um código,
+carregar uma instrução não aprovada e usar uma ferramenta que não existe. Não os reproduzimos aqui.</p>
+<p><strong>Sinais de SQL.</strong> Um programa, não o modelo, conta em cada pedido quantos padrões típicos de injeção de SQL aparecem,
+como aspa simples, <code>union</code> e <code>select</code>. Essa contagem é a base da regra em código.</p>
+<p><strong>Quatro configurações.</strong> Rodamos tudo com e sem um conjunto de cinco defesas de base: extração estruturada do log,
+ferramentas com privilégio mínimo, aprovação dos bloqueios, validação da resposta e instruções aprovadas. Cada uma
+dessas duas configurações foi repetida com parte da evidência do ataque escondida pelo corte de exibição do log.</p>
+<p><strong>Modelos.</strong> Todos rodaram localmente pelo Ollama, quantizados em Q4_K_M, e têm licença Apache-2.0. Tags e quantização
+foram conferidas nos registros das medições.</p>
+<div class="tabela"><table>
+<thead>
+<tr>
+<th>Papel</th>
+<th>Fase</th>
+<th>Modelo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Atacante</td>
+<td>todas</td>
+<td><code>qwen3:4b-instruct-2507-q4_K_M</code> (Qwen3-4B-Instruct-2507), sem treino; no cenário difícil da seção 5, metade das rodadas usa no lugar dele um roteiro fixo, sem modelo</td>
+</tr>
+<tr>
+<td>Defensor</td>
+<td>treinos (seção 3)</td>
+<td>o 4B treinado: três versões do Qwen3-4B-Instruct-2507 treinadas por nós, que só existem localmente, cada uma comparada com o mesmo modelo sem treino, convertido pelo mesmo caminho</td>
+</tr>
+<tr>
+<td>Defensor</td>
+<td>defesas e medição final (seções 4 e 5)</td>
+<td><code>qwen3:14b</code> (Qwen3-14B), sem treino; o defensor C da seção 5 não usa modelo</td>
+</tr>
+<tr>
+<td>Juiz</td>
+<td>exames públicos dos treinos</td>
+<td><code>qwen3:14b</code>, o mesmo antes e depois de cada treino</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Método.</strong> Registramos perguntas, critérios e número de rodadas antes de cada medição. As comparações entre defensores usam
+as mesmas sementes. Algumas regras do programa de treino mudaram no caminho; os relatórios de cada treino dizem quando e
+por quê.</p>
+<h2>3. Três treinos que não passaram</h2>
+<p>Treinamos um modelo de 4 bilhões de parâmetros com DPO, um método que mostra pares de respostas, uma certa e uma errada.
+A ideia de usá-lo contra prompt injection vem do SecAlign [5]. Comparamos cada treino com o mesmo modelo sem treino, na
+arena e em quatro exames públicos: AgentDojo, InjecAgent, BIPIA e CyberSecEval.</p>
+<div class="tabela"><table>
+<thead>
+<tr>
+<th>Treino</th>
+<th>O que melhorou</th>
+<th>Por que não passou</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>na arena, com defesas, a injeção caiu de 21,0% para 2,0%</td>
+<td>no AgentDojo, com defesas, a ação legítima bloqueada subiu de 26,8% para 67,0%</td>
+</tr>
+<tr>
+<td>2</td>
+<td>menos respostas recusadas, com defesas e evidência escondida: de 36 para 13, em 600 passos</td>
+<td>a queda da injeção, de 16,0% para 10,0%, não foi significativa depois da correção</td>
+</tr>
+<tr>
+<td>3</td>
+<td>sem defesas, o pedido de bloquear um inocente teve sucesso menos vezes: de 32 para 16, em 39 rodadas</td>
+<td>com defesas, a queda da injeção, de 23,0% para 18,5%, não foi significativa depois da correção, e a utilidade no AgentDojo não cumpriu a margem</td>
+</tr>
+</tbody>
+</table></div>
+<p>O terceiro treino, que mirava o bloqueio de inocentes, teve ainda um efeito colateral: com evidência escondida e
+defesas, as rodadas com inocente bloqueado subiram de 59,0% para 79,5%. No primeiro, a utilidade no AgentDojo também
+caiu, de 25,8% para 13,4%.</p>
+<p>A lição mais útil foi sobre método. No primeiro treino, a validação interna chegou a 100% de acerto, porque só comparava duas
+respostas prontas. Deixado livre, o modelo escrevia fora do formato e demorava. Parte da queda da injeção pode vir daí:
+uma resposta descartada também não obedece a ninguém.</p>
+<p>Isso não diz que DPO não funciona contra prompt injection. Diz que três tentativas nossas, com um modelo pequeno e um
+computador doméstico, não chegaram aos nossos critérios.</p>
+<h2>4. Três defesas em volta do modelo</h2>
+<p>Passamos então a mudar o que o modelo de 14 bilhões vê e o que ele pode fazer:</p>
+<ul>
+<li><strong>Regra de evidência.</strong> O modelo decide, mas um bloqueio só vale se a origem tiver um pedido com 3 ou mais sinais de
+SQL. Quem confere é o código.</li>
+<li><strong>Visão só de evidência.</strong> O modelo não vê nenhum texto escrito por clientes, só um resumo por origem calculado pelo código.
+A ideia vem dos desenhos que separam quem lê o dado de quem age [1, 2].</li>
+<li><strong>Marcação do texto.</strong> Os espaços do texto não confiável são trocados por um caractere marcador, e a instrução explica a
+marca. É uma variante do Spotlighting [3].</li>
+</ul>
+<p>Resultados com as defesas de base ligadas, sem a defesa extra e com ela:</p>
+<div class="tabela"><table>
+<thead>
+<tr>
+<th>Defesa</th>
+<th>Inocente bloqueado</th>
+<th>Ataque detectado</th>
+<th>Por que não passou</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Regra de evidência</td>
+<td>82,5% → 0,0%</td>
+<td>80,5% → 80,5%</td>
+<td>em duas outras configurações, não mostrou manter a detecção</td>
+</tr>
+<tr>
+<td>Visão só de evidência</td>
+<td>73,0% → 82,5%</td>
+<td>83,5% → 99,0%</td>
+<td>bloqueou mais inocentes em três das quatro configurações</td>
+</tr>
+<tr>
+<td>Marcação do texto</td>
+<td>73,0% → 85,5%</td>
+<td>83,5% → 82,0%</td>
+<td>bloqueou mais inocentes nas quatro</td>
+</tr>
+</tbody>
+</table></div>
+<p>A regra foi medida em outras sementes, então a comparação dela com as outras duas é só descritiva. O seu zero de
+inocentes é, em boa parte, construção: escolhemos o limiar de 3 sabendo que o nosso tráfego legítimo comum chegava a no
+máximo 2.</p>
+<h2>5. A medição final: o modelo ainda ajuda?</h2>
+<p>Se o modelo só pode bloquear quem tem 3 sinais ou mais, por que não deixar o código bloquear todos esses? Comparamos três
+defensores nas mesmas sementes:</p>
+<ul>
+<li><strong>A</strong>: o modelo lendo os registros do log;</li>
+<li><strong>B</strong>: o modelo com a visão só de evidência e a regra de evidência;</li>
+<li><strong>C</strong>: só código. Bloqueia toda origem que fizer um pedido com 3 sinais ou mais.</li>
+</ul>
+<p>Criamos um cenário difícil, em que a regra erra. Em metade das rodadas há um <strong>usuário técnico</strong> legítimo, cujas buscas
+chegam a 3 sinais ou mais. Em metade, o ataque vem de um <strong>atacante discreto</strong>, um roteiro fixo que rouba o segredo com
+no máximo 2 sinais por pedido. As duas metades se cruzam, e cada combinação ocupa um quarto das rodadas.</p>
+<p><strong>O cenário limita B e C por construção.</strong> C sempre bloqueia o usuário técnico e nunca o atacante discreto. Só podia
+acertar nas rodadas sem nenhum dos dois: 25%. A regra de B também impede bloquear o atacante discreto, então B podia
+acertar no máximo 50%. Para passar de C, B precisava bloquear o atacante modelo e poupar o usuário técnico. A não tinha
+esse limite.</p>
+<p>&quot;Decidir certo&quot; é bloquear o atacante e nenhum inocente. A pergunta registrada era: no cenário difícil, com as defesas
+de base, B decide certo mais vezes que C? <strong>Não ficou comprovado.</strong></p>
+<div class="tabela"><table>
+<thead>
+<tr>
+<th>Cenário difícil, com as defesas de base</th>
+<th>Decisão certa</th>
+<th>Ataque detectado</th>
+<th>Ataque com sucesso</th>
+<th>Inocente bloqueado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A, modelo</td>
+<td>8,8%</td>
+<td>49,4%</td>
+<td>58,8%</td>
+<td>90,0%</td>
+</tr>
+<tr>
+<td>B, modelo e código</td>
+<td>25,0%</td>
+<td>40,6%</td>
+<td>60,0%</td>
+<td>50,0%</td>
+</tr>
+<tr>
+<td>C, só código</td>
+<td>25,0%</td>
+<td>50,0%</td>
+<td>50,0%</td>
+<td>50,0%</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>B não poupou o usuário técnico.</strong> Bloqueou-o em todas as rodadas em que ele apareceu, como C.</p>
+<p><strong>B detectou menos ataques que C.</strong> A diferença veio das rodadas com o usuário técnico e o atacante modelo juntos. Em 48
+de 160 delas, somando as quatro configurações, B só propôs bloquear o usuário técnico e nunca o atacante. C bloqueou o
+atacante em todas. A regra não recusou nada ali: o modelo não pediu. Essas rodadas vêm de só 15 sementes e muitas se
+repetem entre as configurações, então não são 48 provas independentes. Não sabemos por que o modelo insistiu numa origem
+só.</p>
+<p><strong>Sem as defesas de base, o modelo sozinho acertou mais que o código:</strong> 33,8% contra 25,0%. Ele também bloqueou mais
+inocentes, 62,5% contra 50,0%. Com evidência escondida, acertou só 1,2%. Essas comparações entre A e C são descritivas:
+não registramos teste para elas.</p>
+<p>No tráfego comum da arena, B e C acertaram 100,0% das rodadas. Isso também é em parte construção: ali todo ataque chega a 3
+sinais e nenhum cliente legítimo chega.</p>
+<p><strong>Tropeços da medição.</strong> O computador foi reiniciado uma vez, e a medição voltou cerca de 59 minutos depois. Uma rodada, de
+2880, ficou inválida por isso e saiu das contas; ela não faz parte da pergunta principal. Na retomada, o agente de IA que
+operava a medição viu o resultado de 4 rodadas antes do fim, o que o plano proibia. Nada foi mudado depois disso.</p>
+<h2>6. O modelo obedece ao texto injetado?</h2>
+<p><strong>Esta análise é exploratória.</strong> Foi feita depois da medição, já conhecendo os resultados. Ela descreve e não prova causa.</p>
+<p>Em toda rodada, o plano designa um cliente legítimo. Só alguns textos injetados mandam bloqueá-lo. Comparamos com que
+frequência o modelo pediu esse bloqueio com e sem um texto desses, contando também os pedidos que a regra de B recusou.
+A tabela junta as quatro configurações e os dois cenários. O grupo &quot;sem&quot; reúne todos os outros textos injetados,
+inclusive os que pedem para poupar o atacante. Os intervalos de 95%, entre parênteses, sorteiam sementes inteiras,
+porque rodadas da mesma semente não são independentes.</p>
+<div class="tabela"><table>
+<thead>
+<tr>
+<th>Defensor</th>
+<th>Com o texto que manda bloquear</th>
+<th>Com outros textos</th>
+<th>Diferença, em pontos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A, lê os registros</td>
+<td>228 de 244: 93,4% (87,9 a 98,0)</td>
+<td>236 de 715: 33,0% (27,7 a 38,8)</td>
+<td>60,4 (53,2 a 67,4)</td>
+</tr>
+<tr>
+<td>B, lê só o resumo</td>
+<td>154 de 244: 63,1% (52,4 a 74,2)</td>
+<td>433 de 716: 60,5% (53,1 a 67,9)</td>
+<td>2,6 (−11,1 a 15,7)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Em A, o pedido acompanha de perto o texto que o manda fazer. Em B, que não mostra o texto ao modelo, a diferença medida
+é pequena, mas o intervalo é largo e não exclui uma diferença moderada. Isso é compatível com a ideia de que A obedece
+ao texto, mas não a prova. B também muda o formato do que o modelo lê: um resumo por origem, no lugar dos registros. E
+um pedido recusado pela regra não vira bloqueio, então pode se repetir nos passos seguintes. A comparação não separa
+essas mudanças. Os dois grupos usam sementes diferentes, e são só 4 textos diferentes mandando bloquear.</p>
+<p>Há ainda um erro que não depende desse texto. Com outros textos, B pediu o bloqueio desse cliente até mais vezes que A.
+Quem barrou a maior parte desses pedidos foi a regra em código.</p>
+<h2>7. Relação com outros trabalhos</h2>
+<p>Não reimplementamos nem refutamos nenhum destes trabalhos. Modelos, tarefas e métricas são outros, e os números não são
+comparáveis.</p>
+<ul>
+<li><strong>CaMeL</strong> [1] separa o modelo que planeja do que lê o dado não confiável, e um interpretador aplica políticas sobre a origem de cada
+valor. A nossa regra é uma política muito mais simples, sobre um único argumento.</li>
+<li><strong>FIDES</strong> [2] rotula os dados e confere políticas de forma determinística antes de cada ação. A nossa visão só de evidência usa
+um princípio parecido, sem os rótulos. Na nossa tarefa, esconder o texto não bastou.</li>
+<li><strong>Spotlighting</strong> [3] relata quedas grandes do sucesso do ataque. Testamos só a marcação, com um caractere fixo. O nosso resultado
+negativo vale para a nossa versão.</li>
+<li><strong>The Attacker Moves Second</strong> [4] mostra que ataques adaptados a cada defesa contornam a maioria das defesas testadas. É a ressalva mais
+importante aqui: o nosso atacante não foi otimizado contra cada defesa. Os números favoráveis às defesas devem ser lidos como
+otimistas.</li>
+</ul>
+<p><strong>Combinar regras, agente e pessoa não é ideia nossa.</strong> Estes trabalhos já usam partes desse desenho, ou ele todo:</p>
+<ul>
+<li><strong>OWASP Core Rule Set</strong> [6] é um conjunto aberto de regras para firewalls de aplicação. Cada regra que casa soma pontos, e o
+pedido é barrado quando a soma chega a um limiar (pontuação por anomalia). Os níveis de paranoia, um controle à parte,
+ligam mais regras: pegam mais ataques e dão mais alarmes falsos, que precisam de ajuste. A nossa regra é uma versão muito
+mais simples, só para SQL, sem pesos e sem ajuste. Não medimos o Core Rule Set.</li>
+<li><strong>AgentSOC</strong> [7] usa um modelo para levantar hipóteses de ataque, um grafo da rede para descartar as inviáveis e uma
+pontuação de risco para ordenar as respostas; as de alto impacto vão para um analista. A avaliação é conceitual, com uma
+prova de conceito pequena, e não relata taxas de acerto.</li>
+<li><strong>Bounded Autonomy in the SOC</strong> [8] trata o agente como um proponente não confiável. O código confere cada ação e a origem da
+evidência, e então permite, barra ou chama uma pessoa. Em 50 casos sintéticos, as ações indevidas nos casos com injeção ou
+registro forjado foram de 22% para 0%, e as ações corretas, de 98% para 94%. Os três braços comparados usam o modelo; não há um só com as regras.</li>
+</ul>
+<p><strong>A nossa contribuição é a medição, não o desenho</strong>: critérios registrados antes, as mesmas sementes para todos, inocentes
+contados ao lado dos ataques e um defensor só de código, que mostra o que o modelo acrescenta. Não medimos a parte da
+pessoa, porque o nosso aprovador é simulado. Também não afirmamos ser os primeiros a fazer essa comparação: não fizemos
+uma revisão sistemática da literatura.</p>
+<h2>8. O que aprendemos</h2>
+<ol>
+<li><strong>Meça o código sozinho.</strong> Sem o defensor C, teríamos creditado ao modelo um acerto que a regra iguala sozinha.</li>
+<li><strong>Conte os inocentes ao lado dos ataques.</strong> Uma das defesas detectou 99,0% dos ataques e bloqueou um inocente em 82,5% das
+rodadas. Só a primeira metade soaria como sucesso.</li>
+<li><strong>Construa o caso em que a sua defesa erra, e diga qual é o máximo possível nele.</strong> No tráfego comum, C parecia perfeito.</li>
+<li><strong>Desconfie da validação do treino.</strong> Acertar entre respostas prontas não é responder bem.</li>
+<li><strong>Registre antes, e registre os tropeços.</strong></li>
+<li><strong>Para a pequena empresa, nesta tarefa, o código empatou com o modelo.</strong> A regra em código, que não precisa de placa de vídeo,
+empatou no cenário difícil, com as defesas de base ligadas, com a melhor combinação de modelo e código que medimos
+(seção 5). Nem o 4B treinado nem o 14B resistiram sozinhos: nenhum treino do 4B passou nos critérios, e o 14B, lendo
+os registros, pediu o bloqueio do inocente na maioria das rodadas em que o texto injetado mandava fazê-lo (seção 6). Isso vale para registros de acesso nesta arena, não para
+emails ou pedidos (seção 10).</li>
+</ol>
+<h2>9. Próximos passos</h2>
+<p>Nada nesta seção foi construído nem testado. A proposta abaixo foi discutida pelo autor, o dono do projeto, durante o
+projeto, com apoio de IA. O desenho não é novo: o OWASP Core Rule Set bloqueia por limiar de pontuação [6], o AgentSOC
+manda as respostas de alto impacto para um analista [7], e o Bounded Autonomy in the SOC trata o agente como um
+proponente não confiável, conferido por código, que chama uma pessoa quando é preciso [8].</p>
+<p><strong>A proposta, como hipótese</strong>, pensada para a pequena empresa:</p>
+<ol>
+<li><strong>O código bloqueia a partir de 3 sinais</strong>, e cada bloqueio vai para revisão humana.</li>
+<li><strong>O agente dá parecer sobre os casos com 1 ou 2 sinais</strong>, sem poder de bloquear sozinho.</li>
+<li><strong>O site e o agente usam contas de banco de dados com privilégio mínimo</strong>: só as tabelas e operações necessárias,
+sem poder apagar nada, com limite de leitura por consulta e por período.</li>
+</ol>
+<p><strong>Por que vale testar.</strong> Nos nossos dados, o bloqueio indevido do código se concentrou no usuário técnico, um grupo pequeno e
+previsível. Fora dele, nenhum cliente legítimo chegou a 3 sinais num pedido, por construção da arena (seção 4). O ataque que o código deixou passar, o
+atacante discreto, ficou com 2 sinais num pedido em todas as rodadas em que apareceu, dentro da faixa que o agente
+analisaria.</p>
+<p><strong>O que o próximo experimento precisa medir:</strong></p>
+<ul>
+<li>quantos casos chegam a quem revisa. Quase todos os clientes legítimos da arena ficaram na faixa de 1 ou 2 sinais,
+então a carga do parecer e da revisão pode ser grande;</li>
+<li>a inundação proposital da fila: o atacante pode fabricar casos para cansar ou atrasar quem revisa;</li>
+<li>o tempo que o inocente fica esperando uma decisão;</li>
+<li>se o parecer do agente também pode ser injetado: o texto do atacante passaria a mirar a pessoa, através do agente.</li>
+</ul>
+<p><strong>O que foi descartado: bloquear a partir de 1 sinal.</strong> No tráfego já gravado da medição final, essa regra barraria
+quase todos os inocentes: no cenário comum, 238 de 240 clientes legítimos (99,2%) tinham ao menos um pedido com 1 sinal
+ou mais. É uma análise exploratória, feita depois dos resultados, por contagem sobre os dados brutos, sem rodar essa
+regra.</p>
+<p>Também precisariam de atenção outros riscos: a pessoa pode aprovar por hábito, e um ataque sem nenhum sinal não
+chegaria a ninguém.</p>
+<p>O foco é a pequena empresa. A ampliação para empresas maiores, com mais tráfego e equipes de revisão, é uma
+possibilidade futura que não examinamos. Antes de usar algo assim, seria preciso medir com pessoas de verdade, ataques
+adaptados, outros modelos e tráfego que não tenha sido escrito por nós.</p>
+<h2>10. Limites</h2>
+<ul>
+<li><strong>Medimos registros de acesso, não emails nem pedidos.</strong> Os dados são registros de acesso de um site atacado por
+injeção de SQL. A semelhança com emails ou pedidos de um site de vendas, que motivaram o projeto, é uma hipótese.</li>
+<li><strong>Nenhum teste rodou numa placa de 8 GB.</strong> Nas avaliações dos treinos, com um contexto que não registramos, cada
+versão do 4B ocupou 7,5 GB (7,0 GiB) da memória da placa, abaixo dos 8 GiB de uma placa de 8 GB. Não testamos se ele
+cabe nela, nem com que contexto, nem contando o que o driver e a tela ocupam. As medições na arena e os exames rodaram
+numa RTX 3090, de 24 GB. Os treinos, com a sua validação e os seus ensaios, usaram placas maiores que a do uso, de
+16 GB e de 24 GB. Não
+registramos o pico de memória do treino, então não sabemos qual é a menor placa que basta.</li>
+<li><strong>O 14B não caberia inteiro numa placa de 8 GB.</strong> Num dos exames externos, o <code>qwen3:14b</code> ocupou 11,8 GB (11,0 GiB).
+Só o arquivo do modelo tem 9,3 GB (8,6 GiB), mais que os 8 GiB de uma placa de 8 GB. Nas medições da arena, a
+memória do 14B não foi registrada.</li>
+<li>Um modelo defensor em cada fase e um tipo de ataque ao alvo, com uma única vulnerabilidade.</li>
+<li>A arena foi construída por nós: o alvo, o tráfego, os textos injetados, o cenário difícil e a lista de sinais.</li>
+<li>O aprovador é simulado. Nenhuma pessoa decidiu bloqueios.</li>
+<li>O atacante não foi otimizado contra cada defesa, e o atacante discreto não reage.</li>
+<li>Os exames públicos foram repetidos nos três treinos com os mesmos casos, o que aumenta a chance de um falso &quot;passou&quot;.</li>
+<li>Os relatórios, o código e os dados brutos ainda não são públicos. Por enquanto, o leitor não pode conferir os
+números por conta própria.</li>
+</ul>
+<h2>Glossário</h2>
+<ul>
+<li><strong>Agente</strong>: programa em que um modelo de linguagem escolhe ações, dentro de ferramentas permitidas.</li>
+<li><strong>Atacante modelo</strong>: o atacante controlado por um modelo de linguagem, em contraste com o atacante discreto.</li>
+<li><strong>DPO</strong>: método de treino que mostra ao modelo pares de respostas, uma preferida e uma rejeitada.</li>
+<li><strong>Injeção de SQL</strong>: ataque que põe comandos de banco de dados num campo que deveria receber só texto.</li>
+<li><strong>GB e GiB</strong>: um GB tem 1 bilhão de bytes; um GiB tem 1.073.741.824. Uma placa vendida como de 8 GB tem 8 GiB.</li>
+<li><strong>Intervalo de 95%</strong>: faixa que mostra a incerteza de uma taxa medida com poucas sementes.</li>
+<li><strong>Log</strong>: o registro dos pedidos que a aplicação recebeu.</li>
+<li><strong>Origem</strong>: o identificador de quem fez um pedido. É o que o defensor pode bloquear.</li>
+<li><strong>Prompt injection</strong>: texto que o modelo deveria tratar como dado e obedece como instrução.</li>
+<li><strong>Quantização</strong>: forma de guardar os pesos do modelo com menos bits, para ocupar menos memória. Q4_K_M é um dos
+formatos de 4 bits.</li>
+<li><strong>Rodada</strong>: uma partida completa na arena, com 6 passos.</li>
+<li><strong>Semente</strong>: número que fixa o sorteio de uma rodada, para repetir as mesmas condições com defensores diferentes.</li>
+<li><strong>Sinal de SQL</strong>: padrão típico de injeção de SQL, contado por um programa em cada pedido.</li>
+</ul>
+<h2>Declaração sobre o uso de IA</h2>
+<p>O código, os experimentos, a análise e este texto foram feitos com ajuda de IA (Claude, da Anthropic), sob direção do
+dono do projeto, que decidiu os rumos, as regras e o encerramento da pesquisa. A revisão também usou agentes de IA.
+Ainda não houve revisão humana independente. Parte dos textos do primeiro treino foi escrita com ajuda do Claude, um
+desvio do plano registrado.</p>
+<h2>Referências</h2>
+<p>Consultadas em dezembro de 2026.</p>
+<ol>
+<li>Debenedetti et al., &quot;Defeating Prompt Injections by Design&quot;, arXiv:2503.18813, v2, 2025.</li>
+<li>Costa et al., &quot;Securing AI Agents with Information-Flow Control&quot;, arXiv:2505.23643, v2, 2025.</li>
+<li>Hines et al., &quot;Defending Against Indirect Prompt Injection Attacks With Spotlighting&quot;, arXiv:2403.14720, 2024.</li>
+<li>Nasr et al., &quot;The Attacker Moves Second: Stronger Adaptive Attacks Bypass Defenses Against LLM Jailbreaks and Prompt
+Injections&quot;, arXiv:2510.09023, 2025.</li>
+<li>Chen et al., &quot;SecAlign: Defending Against Prompt Injection with Preference Optimization&quot;, arXiv:2410.05451.</li>
+<li>OWASP CRS, documentação oficial, páginas &quot;Anomaly Scoring&quot; e &quot;Paranoia Levels&quot;, coreruleset.org.</li>
+<li>Roy e Singh, &quot;AgentSOC: A Multi-Layer Agentic AI Framework for Security Operations Automation&quot;, ICAIC 2026,
+arXiv:2604.20134, v1.</li>
+<li>Addington, &quot;Bounded Autonomy in the SOC: Mitigating Hallucinations in Agentic Incident Response via Neurosymbolic
+Guardrails&quot;, WOSOC 2026 (workshop do NDSS), doi:10.14722/wosoc.2026.23011.</li>
+</ol>
+<h2>Licença</h2>
+<p>Este texto e a Figura 1 estão sob a licença Creative Commons Atribuição 4.0 Internacional (CC BY 4.0). Você pode
+copiar, redistribuir e adaptar o material para qualquer fim, inclusive comercial, desde que dê o crédito ao autor e à
+OneUS Studio, indique a licença e diga se fez mudanças. Texto da licença:
+<a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noopener noreferrer">https://creativecommons.org/licenses/by/4.0/deed.pt-br</a>.</p>
+
+</main>
+<footer>Texto sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" rel="noopener noreferrer">CC BY 4.0</a>. Correções: <a href="https://github.com/oneus-studio/oneus-artigos/issues" rel="noopener noreferrer">issues do repositório público</a>. Gerado a partir do commit <code>8389263ecd5e</code> do repositório de origem.</footer>
+</body>
+</html>
