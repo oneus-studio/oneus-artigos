@@ -1,3 +1,3 @@
-commit de origem: 8389263ecd5e852f18464986f8e7b054f96cf4b5
+commit de origem: 89a463219db796fff43e17cfe272f447b107c827
 artigo: artigo-fase3b-externo.md
 figura: figura-arena.svg
