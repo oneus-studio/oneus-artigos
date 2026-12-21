@@ -64,7 +64,9 @@ def problemas_de_texto(texto: str, onde: str, previa: bool, pessoais: Iterable[s
             pass
     for m in IPV6.finditer(texto):
         candidato = m.group()
-        if re.search("[0-9A-Fa-f]", candidato) and ("::" in candidato or candidato.count(":") == 7):
+        # Pelo menos dois grupos preenchidos: "3::" ou "::1" também aparecem soltos nos bytes comprimidos de um PDF.
+        grupos = [g for g in candidato.split(":") if g]
+        if len(grupos) >= 2 and ("::" in candidato or candidato.count(":") == 7):
             try:
                 ipaddress.IPv6Address(candidato)
                 achados.append("%s: IPv6 %s" % (onde, candidato))
