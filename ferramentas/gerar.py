@@ -26,8 +26,8 @@ FIGURA = "docs/publicacao/figura-arena.svg"
 PASTA = "fase3b"
 PDF = "artigo-fase3b.pdf"
 REPOSITORIO_PUBLICO = "https://github.com/oneus-studio/oneus-artigos"
-CSP = ("default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; "
-       "frame-ancestors 'none'")
+# Em <meta>, frame-ancestors é ignorado pelos navegadores; o GitHub Pages não permite cabeçalhos próprios.
+CSP = "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
 
 
 def git_show(origem: Path, caminho: str) -> bytes:
