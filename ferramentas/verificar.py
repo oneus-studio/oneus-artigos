@@ -200,7 +200,9 @@ def main(argv=None) -> int:
     achados: List[str] = []
     nomes = arquivos_atuais()
     for nome in nomes:
-        achados += checar_conteudo(nome, (RAIZ / nome).read_bytes(), args.previa, pessoais)
+        # Os marcadores só contam no site; as ferramentas os citam de propósito.
+        no_site = nome.startswith("docs/")
+        achados += checar_conteudo(nome, (RAIZ / nome).read_bytes(), args.previa or not no_site, pessoais)
     historico = checar_historico(pessoais)
     achados += historico
     achados += gitleaks()
